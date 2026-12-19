@@ -74,8 +74,10 @@ await check('Public pages load; app routes redirect signed-out visitors to /logi
   const missing = await get(`${WEB}/definitely-not-a-page`); if (missing.status !== 404) throw new Error(`a bad link returned HTTP ${missing.status}, expected 404`);
 });
 await check('Website was built pointing at THIS API (NEXT_PUBLIC_API_URL)', async () => {
-  const page = await (await get(`${WEB}/`)).text();
-  const scripts = [...new Set([...page.matchAll(/\/_next\/static\/[^"'\s\\]+\.js/g)].map((m) => m[0]))].slice(0, 40);
+  // The API address is baked into shared chunks, and the chunk that holds it may be loaded by the
+  // login page rather than the home page. Scan both so a correct build is not reported as missing.
+  const pages = [await (await get(`${WEB}/`)).text(), await (await get(`${WEB}/login`)).text()];
+  const scripts = [...new Set(pages.flatMap((p) => [...p.matchAll(/\/_next\/static\/[^"'\s\\]+\.js/g)].map((m) => m[0])))].slice(0, 80);
   let hasApi = false, hasLocalhost = false;
   for (const s of scripts) {
     const js = await (await get(`${WEB}${s}`)).text();
